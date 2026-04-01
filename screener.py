@@ -3,9 +3,11 @@ OSRS GE Price Increase Screener
 Fetches live data from the OSRS Wiki API and scores items likely to rise in price.
 """
 
+import os
+import subprocess
+import sys
 import requests
 import pandas as pd
-import time
 from datetime import datetime
 
 HEADERS = {"User-Agent": "osrs-flipper-screener/1.0 (learning project)"}
@@ -169,6 +171,37 @@ def print_results(df: pd.DataFrame) -> None:
     print(top.to_string(index=False))
     print(f"\nShowing top {TOP_N} items by composite score. Higher = more likely to rise.")
     print(f"Signals: momentum (35%) | vol_spike (30%) | spread_score (20%) | reversion (15%)")
+    export_excel(top)
+
+
+def export_excel(df: pd.DataFrame) -> None:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"osrs_screener_{timestamp}.xlsx"
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
+
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="Top Items")
+        ws = writer.sheets["Top Items"]
+
+        # Column widths
+        col_widths = {"name": 30, "buy": 14, "sell": 14, "spread": 12,
+                      "vol_1h": 12, "momentum": 11, "vol_spike": 11,
+                      "spread_score": 13, "reversion": 11, "score": 10}
+        for i, col in enumerate(df.columns, 1):
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = col_widths.get(col, 12)
+
+        # Freeze header row
+        ws.freeze_panes = "A2"
+
+    print(f"\nSaved to: {path}")
+
+    # Auto-open the file
+    if sys.platform == "win32":
+        os.startfile(path)
+    elif sys.platform == "darwin":
+        subprocess.call(["open", path])
+    else:
+        subprocess.call(["xdg-open", path])
 
 
 def run():
